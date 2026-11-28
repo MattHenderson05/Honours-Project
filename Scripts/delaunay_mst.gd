@@ -13,10 +13,11 @@ const door_room = preload("res://Objects/Rooms/door.tscn")
 const hallway_room = preload("res://Objects/Rooms/hall_way.tscn")
 
 var past_pos: Dictionary [Vector3i, Node3D]
+var door_pos: Dictionary [Vector3i, Node3D]
 var room_object_pos: Array[PackedVector3Array]
 var room_pos: PackedVector3Array
 var room_points: PackedInt32Array
-var stairway_points: Dictionary [Vector3i, int] # o up - 1 down
+var stairway_points: Dictionary [Vector3i, int] # 0 up - 1 down
 
 var extra_connections: AStar3D
 var mst_connections: AStar3D
@@ -94,6 +95,7 @@ func create_border() -> void:
 	room_object_pos.clear()
 	room_points.clear()
 	stairway_points.clear()
+	door_pos.clear()
 	
 	for child in container.get_children():
 		child.queue_free()
@@ -128,20 +130,37 @@ func create_border() -> void:
 func generate_dungeon() -> void:
 	create_border()
 	
-	for i in num_of_rooms:
-		spawn_rooms(i)
+	spawn_rooms(0)
+	
+	await get_tree().create_timer(0.0).timeout
 	
 	for i in range(start.y - 5, start.y + 5):
 		spawn_stairs(i)
+		await get_tree().create_timer(0.0).timeout
+	
+	for i in range(1, num_of_rooms + 1):
+		spawn_rooms(i)
+		await get_tree().create_timer(0.0).timeout
 	
 	create_delaunay_lines()
 	
+	await get_tree().create_timer(1.0).timeout
+	
 	calculate_mst()
+	
+	await get_tree().create_timer(1.0).timeout
 	
 	spawn_hallways()
 	
-	#for child in container.get_children():
-		#child.remove_walls(past_pos)
+	await get_tree().create_timer(1.0).timeout
+	
+	add_doors()
+	
+	for child in container.get_children():
+		if child.is_in_group("Room") or child.is_in_group("Spawn") or child.is_in_group("End") or child.is_in_group("Door"):
+			child.remove_walls_and_floors(past_pos)
+		else:
+			child.remove_walls(past_pos)
 
 func spawn_rooms(room_num: int) -> void:
 	var height: int = randi_range(min_room_height_size, max_room_height_size)
@@ -176,12 +195,14 @@ func spawn_rooms(room_num: int) -> void:
 	
 	var pos: PackedVector3Array
 	var first_level: bool = false
+	var spawn_room_placed: bool = false
 	
 	for h in height:
 		for w in width:
 			for b in breadth:
-				if room_num == 0:
+				if room_num == 0 and !spawn_room_placed:
 					spawn_object(Vector3i(start_pos.x + w, start_pos.y + h, start_pos.z + b), 1)
+					spawn_room_placed = true
 				elif room_num == num_of_rooms - 1:
 					spawn_object(Vector3i(start_pos.x + w, start_pos.y + h, start_pos.z + b), 2)
 				else:
@@ -205,8 +226,9 @@ func spawn_rooms(room_num: int) -> void:
 
 func spawn_stairs(height: int) -> void:
 	var start_pos: Vector3i
-	for i in max_room_loop:
-		if i == max_room_loop - 1:
+	for i in max_room_loop * 2:
+		if i == max_room_loop * 2 - 1:
+			print("no stairs")
 			return
 		
 		var break_loop = true
@@ -215,9 +237,9 @@ func spawn_stairs(height: int) -> void:
 		start_pos.y = height
 		start_pos.z = randi_range(2, border_size.z - 3)
 		
-		for h in range(-max_dist_between_rooms, height + max_dist_between_rooms):
-			for w in range(-max_dist_between_rooms, start_pos.x + max_dist_between_rooms):
-					for b in range(-max_dist_between_rooms, start_pos.z + max_dist_between_rooms):
+		for h in range(-max_dist_between_rooms - 1, max_dist_between_rooms + 1):
+			for w in range(-max_dist_between_rooms - 1, max_dist_between_rooms + 1):
+					for b in range(-max_dist_between_rooms - 1, max_dist_between_rooms + 1):
 						if past_pos.has(Vector3i(start_pos.x + w, start_pos.y + h, start_pos.z + b)):
 							break_loop = false
 		
@@ -226,7 +248,7 @@ func spawn_stairs(height: int) -> void:
 	
 	
 	var dir = randi_range(0, 3)
-	spawn_stair(start_pos, dir, height)
+	spawn_stair(start_pos, dir)
 
 func spawn_object(pos: Vector3i, room: int) -> void:
 	var new_obj: Node3D
@@ -240,10 +262,16 @@ func spawn_object(pos: Vector3i, room: int) -> void:
 			new_obj = end_room.instantiate()
 		3:
 			var old_obj = past_pos.get(pos)
+			
+			if old_obj.is_in_group("Spawn"):
+				return
+			
 			old_obj.queue_free()
 			
 			new_obj = door_room.instantiate()
 		4:
+			if past_pos.has(pos):
+				return
 			new_obj = hallway_room.instantiate()
 	
 	container.add_child(new_obj)
@@ -252,7 +280,7 @@ func spawn_object(pos: Vector3i, room: int) -> void:
 	
 	past_pos.set(pos, new_obj)
 
-func spawn_stair(pos: Vector3i, dir: int, height: int) -> void:
+func spawn_stair(pos: Vector3i, dir: int) -> void:
 	var new_obj_infront: Node3D
 	var new_obj_behind: Node3D
 	var stair_obj: Node3D
@@ -274,6 +302,9 @@ func spawn_stair(pos: Vector3i, dir: int, height: int) -> void:
 			past_pos.set(pos - Vector3i.LEFT, stair_obj)
 			past_pos.set(pos - Vector3i.LEFT + Vector3i.UP, stair_obj)
 			
+			door_pos.set(pos, new_obj_infront)
+			door_pos.set(pos + Vector3i.UP - Vector3i.LEFT - Vector3i.LEFT, new_obj_behind)
+			
 			stairway_points.set(pos, 0)
 			stairway_points.set(pos + Vector3i.UP - Vector3i.LEFT - Vector3i.LEFT, 1)
 		1:
@@ -284,6 +315,9 @@ func spawn_stair(pos: Vector3i, dir: int, height: int) -> void:
 			
 			past_pos.set(pos - Vector3i.BACK, stair_obj)
 			past_pos.set(pos - Vector3i.BACK + Vector3i.UP, stair_obj)
+			
+			door_pos.set(pos, new_obj_infront)
+			door_pos.set(pos + Vector3i.UP - Vector3i.BACK - Vector3i.BACK, new_obj_behind)
 			
 			stairway_points.set(pos, 0)
 			stairway_points.set(pos + Vector3i.UP - Vector3i.BACK - Vector3i.BACK, 1)
@@ -296,6 +330,9 @@ func spawn_stair(pos: Vector3i, dir: int, height: int) -> void:
 			past_pos.set(pos - Vector3i.RIGHT, stair_obj)
 			past_pos.set(pos - Vector3i.RIGHT + Vector3i.UP, stair_obj)
 			
+			door_pos.set(pos, new_obj_infront)
+			door_pos.set(pos + Vector3i.UP - Vector3i.RIGHT - Vector3i.RIGHT, new_obj_behind)
+			
 			stairway_points.set(pos, 0)
 			stairway_points.set(pos + Vector3i.UP - Vector3i.RIGHT - Vector3i.RIGHT, 1)
 		3:
@@ -306,6 +343,9 @@ func spawn_stair(pos: Vector3i, dir: int, height: int) -> void:
 			
 			past_pos.set(pos - Vector3i.FORWARD, stair_obj)
 			past_pos.set(pos - Vector3i.FORWARD + Vector3i.UP, stair_obj)
+			
+			door_pos.set(pos, new_obj_infront)
+			door_pos.set(pos + Vector3i.UP - Vector3i.FORWARD - Vector3i.FORWARD, new_obj_behind)
 			
 			stairway_points.set(pos, 0)
 			stairway_points.set(pos + Vector3i.UP - Vector3i.FORWARD - Vector3i.FORWARD, 1)
@@ -345,7 +385,7 @@ func create_delaunay_lines() -> void:
 		extra_connections.connect_points(room_points[i + 1], room_points[i + 2])
 		extra_connections.connect_points(room_points[i + 1], room_points[i + 3])
 		extra_connections.connect_points(room_points[i + 2], room_points[i + 3])
-		
+		await get_tree().create_timer(0.0).timeout
 	immed_mesh.surface_end()
 	
 	line_container.add_child(mesh_inst)
@@ -423,8 +463,6 @@ func spawn_hallways() -> void:
 					
 				var hallway : PackedVector3Array = [closest_object_from, closest_object_to]
 				hallways.append(hallway)
-				past_pos.get(closest_object_from).add_to_group("Door")
-				past_pos.get(closest_object_to).add_to_group("Door")
 				spawn_object(closest_object_from, 3)
 				spawn_object(closest_object_to, 3)
 	
@@ -440,6 +478,8 @@ func spawn_hallways() -> void:
 		var id_2: int = a_star.get_available_point_id()
 		a_star.add_point(id_2, hallways[i][1])
 		room_ids.set(Vector3i(hallways[i][1]), id_2)
+		
+		a_star.connect_points(id_1, id_2)
 	
 	for height in border_size.y:
 		for width in border_size.x:
@@ -457,7 +497,7 @@ func spawn_hallways() -> void:
 				if past_pos.has(Vector3(width, height, breadth)):
 					a_star.set_point_disabled(id, true)
 	
-	var dir_offset: Array[Vector3i] = [Vector3i.RIGHT, Vector3i.BACK, Vector3i.LEFT, Vector3i.FORWARD, Vector3i.UP, Vector3i.DOWN]
+	var dir_offset: Array[Vector3i] = [Vector3i.RIGHT, Vector3i.BACK, Vector3i.LEFT, Vector3i.FORWARD]
 	
 	for height in border_size.y:
 		for width in border_size.x:
@@ -469,20 +509,138 @@ func spawn_hallways() -> void:
 							a_star.connect_points(room_ids[Vector3i(width, height, breadth)], room_ids[next_room])
 	
 	for i in range(0, hallways.size() * 2, 2):
+		await get_tree().create_timer(0.0).timeout
 		var hall_pos : PackedVector3Array = a_star.get_point_path(i, i + 1, true)
-		if hall_pos[0].y == hall_pos[hall_pos.size() - 1].y:
-			for f in range(1, hall_pos.size() - 1):
-				spawn_object(hall_pos[f], 4)
+		
+		#print("---------------------------------------------------")
+		#print(hall_pos[0].y)
+		#print(hall_pos[hall_pos.size() - 1].y)
+		#print("---------------------------------------------------")
+		
+		@warning_ignore("narrowing_conversion")
+		var min_height: int = hall_pos[0].y
+		@warning_ignore("narrowing_conversion")
+		var max_height: int = hall_pos[hall_pos.size() - 1].y
+		var going_up: bool
+		var start_id: int = i
+		var end_id: int
+		var end_room_id: int = i + 1
+		
+		if min_height - max_height < 0:
+			#print("up")
+			going_up = true
 		else:
-			var min_height: int = hall_pos[0].y
-			var max_height: int = hall_pos[hall_pos.size() - 1].y
-			var going_up: bool
-			
-			if min_height - max_height < 0:
-				going_up = true
-			else:
-				going_up = false
-			
-			for height in range(min_height, max_height):
-				pass
-			
+			#print("down")
+			going_up = false
+		
+		if min_height == max_height:
+			for dir in dir_offset:
+				if !past_pos.has(Vector3i(hall_pos[0]) + dir):
+					start_id = room_ids[Vector3i(hall_pos[0]) + dir]
+					#print("changed start_id")
+					#print(hall_pos[0])
+					#print(Vector3i(hall_pos[0]) + dir)
+					break
+			for dir in dir_offset:
+				if !past_pos.has(Vector3i(hall_pos[1]) + dir):
+					end_room_id = room_ids[Vector3i(hall_pos[1]) + dir]
+					#print("changed end_id")
+					#print(hall_pos[1])
+					#print(Vector3i(hall_pos[1]) + dir)
+					break
+			hall_pos.clear()
+			hall_pos  = a_star.get_point_path(start_id, end_room_id, true)
+			#print(hall_pos)
+			for f in range(0, hall_pos.size()):
+				spawn_object(hall_pos[f], 4)
+			continue
+		
+		if going_up:
+			for height in range(min_height, max_height + 1):
+				#print("height")
+				#print(a_star.get_point_position(start_id).y)
+				#print(max_height)
+				if a_star.get_point_position(start_id).y == max_height:
+					#print("reached max height")
+					hall_pos.clear()
+					hall_pos  = a_star.get_point_path(start_id, end_room_id, true)
+					#print(hall_pos)
+					#print(hall_pos[0])
+					#print(hall_pos[hall_pos.size() - 1])
+					for f in range(1, hall_pos.size() - 1):
+						spawn_object(hall_pos[f], 4)
+					break
+					
+				for stairway in stairway_points:
+					#print(stairway_points.get(stairway))
+					#print(stairway)
+					if stairway.y == height and stairway_points.get(stairway) == 0:
+						#print(stairway.y)
+						end_id = room_ids[stairway]
+						break
+						
+				
+				hall_pos.clear()
+				hall_pos  = a_star.get_point_path(start_id, end_id, true)
+				#print(hall_pos[0])
+				#print(hall_pos[hall_pos.size() - 1])
+				for f in range(1, hall_pos.size() - 1):
+					spawn_object(hall_pos[f], 4)
+				
+				for stairway in stairway_points:
+					#print(stairway.y)
+					#print(height)
+					#print(stairway_points.get(stairway))
+					if stairway.y == height + 1 and stairway_points.get(stairway) == 1:
+						start_id = room_ids[stairway]
+						#print("up")
+						break
+					#print("escaped for loop")
+		else:
+			for height in range(min_height, max_height - 1, -1):
+				#print("height")
+				#print(height)
+				#print(a_star.get_point_position(start_id).y)
+				#print(min_height)
+				#print(max_height)
+				if a_star.get_point_position(start_id).y == max_height:
+					#print("reached min height")
+					hall_pos.clear()
+					hall_pos  = a_star.get_point_path(start_id, end_room_id, true)
+					#print(hall_pos)
+					#print(hall_pos[0])
+					#print(hall_pos[hall_pos.size() - 1])
+					for f in range(1, hall_pos.size() - 1):
+						spawn_object(hall_pos[f], 4)
+					break
+					
+				for stairway in stairway_points:
+					#print(stairway_points.get(stairway))
+					#print(stairway)
+					if stairway.y == height and stairway_points.get(stairway) == 1:
+						#print(stairway.y)
+						end_id = room_ids[stairway]
+						break
+						
+				
+				hall_pos.clear()
+				hall_pos  = a_star.get_point_path(start_id, end_id, true)
+				#print(hall_pos[0])
+				#print(hall_pos[hall_pos.size() - 1])
+				for f in range(1, hall_pos.size() - 1):
+					spawn_object(hall_pos[f], 4)
+				
+				for stairway in stairway_points:
+					#print(stairway.y)
+					#print(height)
+					#print(stairway_points.get(stairway))
+					if stairway.y == height - 1 and stairway_points.get(stairway) == 0:
+						start_id = room_ids[stairway]
+						#print("up")
+						break
+					#print("escaped for loop")
+
+func add_doors() -> void:
+	for doors in door_pos:
+		if is_instance_valid(door_pos.get(doors)):
+			past_pos.set(doors, door_pos.get(doors))

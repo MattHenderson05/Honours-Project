@@ -69,9 +69,10 @@ flip_faces = true
 [sub_resource type="BoxShape3D" id="BoxShape3D_wn215"]
 size = Vector3(1, 1, 0.001)
 
-[node name="Door" type="Node3D" unique_id=345390434 node_paths=PackedStringArray("walls")]
+[node name="Door" type="Node3D" unique_id=345390434 node_paths=PackedStringArray("walls", "floors")]
 script = ExtResource("1_teryo")
 walls = [NodePath("Room_Wall1"), NodePath("Room_Wall2"), NodePath("Room_Wall3"), NodePath("Room_Wall4")]
+floors = [NodePath("Room_Ceiling"), NodePath("Room_Floor")]
 
 [node name="Room_Ceiling" type="MeshInstance3D" parent="." unique_id=570106031]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 0.99, 0.499)

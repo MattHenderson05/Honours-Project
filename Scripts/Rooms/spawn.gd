@@ -5,6 +5,9 @@ const player = preload("res://Objects/player.tscn")
 
 var player_obj: Node3D
 
+func _ready() -> void:
+	add_to_group("Spawn")
+
 func spawn_player() -> void:
 	player_obj = player.instantiate()
 	
