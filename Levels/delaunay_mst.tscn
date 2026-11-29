@@ -3,9 +3,19 @@
 [ext_resource type="MeshLibrary" uid="uid://diqymonme22js" path="res://Objects/dungeon_tiles.tres" id="1_di0er"]
 [ext_resource type="Script" uid="uid://cnob8kwp5r3o6" path="res://Scripts/delaunay_mst.gd" id="1_i1o8v"]
 
-[node name="Delaunay-MST" type="Node3D" unique_id=1445433610]
+[node name="Delaunay-MST" type="Node3D" unique_id=1445433610 node_paths=PackedStringArray("generate_button", "border_size_x", "border_size_y", "border_size_z", "start_pos_x", "start_pos_y", "start_pos_z", "max_room_num_label", "max_room_num_slider", "back_button", "main_camera")]
 script = ExtResource("1_i1o8v")
-num_of_rooms = 10
+generate_button = NodePath("UI/VBoxContainer/GenerateButton")
+border_size_x = NodePath("UI/VBoxContainer/BorderSize/XSpinBox")
+border_size_y = NodePath("UI/VBoxContainer/BorderSize/YSpinBox")
+border_size_z = NodePath("UI/VBoxContainer/BorderSize/ZSpinBox")
+start_pos_x = NodePath("UI/VBoxContainer/StartPos/XBox")
+start_pos_y = NodePath("UI/VBoxContainer/StartPos/YBox")
+start_pos_z = NodePath("UI/VBoxContainer/StartPos/ZBox")
+max_room_num_label = NodePath("UI/VBoxContainer/MaxRoomLabel")
+max_room_num_slider = NodePath("UI/VBoxContainer/MaxRoomSlider")
+back_button = NodePath("UI/VBoxContainer/BackButton")
+main_camera = NodePath("Camera3D")
 
 [node name="GridMap" type="GridMap" parent="." unique_id=2133424076]
 mesh_library = ExtResource("1_di0er")
@@ -17,3 +27,126 @@ data = {
 [node name="Container" type="Node3D" parent="." unique_id=1067239531]
 
 [node name="LineContainer" type="Node3D" parent="." unique_id=1627156931]
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=176588294]
+transform = Transform3D(-1, 5.271033e-07, -9.70803e-07, 0, 0.878817, 0.477159, 1.1046701e-06, 0.477159, -0.878817, 10, 20, -10)
+current = true
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=72091746]
+transform = Transform3D(1, 0, 0, 0, -0.48721495, 0.87328213, 0, -0.87328213, -0.48721495, 7.760312, 17.164328, 0)
+
+[node name="UI" type="Control" parent="." unique_id=1493121055]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="VBoxContainer" type="VBoxContainer" parent="UI" unique_id=755428392]
+layout_mode = 0
+offset_left = 39.0
+offset_top = 37.0
+offset_right = 437.0
+offset_bottom = 250.0
+theme_override_constants/separation = 9
+
+[node name="GenerateButton" type="Button" parent="UI/VBoxContainer" unique_id=1465587222]
+layout_mode = 2
+focus_mode = 0
+text = "Generate"
+
+[node name="BorderSizeLabel" type="Label" parent="UI/VBoxContainer" unique_id=640013865]
+layout_mode = 2
+text = "Border Size"
+
+[node name="BorderSize" type="HBoxContainer" parent="UI/VBoxContainer" unique_id=1107965154]
+layout_mode = 2
+theme_override_constants/separation = 7
+
+[node name="XLabel" type="Label" parent="UI/VBoxContainer/BorderSize" unique_id=836157314]
+layout_mode = 2
+text = "X"
+
+[node name="XSpinBox" type="SpinBox" parent="UI/VBoxContainer/BorderSize" unique_id=907740415]
+layout_mode = 2
+min_value = 1.0
+value = 20.0
+
+[node name="YLabel" type="Label" parent="UI/VBoxContainer/BorderSize" unique_id=829515883]
+layout_mode = 2
+text = "Y"
+
+[node name="YSpinBox" type="SpinBox" parent="UI/VBoxContainer/BorderSize" unique_id=684566938]
+layout_mode = 2
+min_value = 1.0
+value = 20.0
+
+[node name="ZLabel" type="Label" parent="UI/VBoxContainer/BorderSize" unique_id=1380118470]
+layout_mode = 2
+text = "Z"
+
+[node name="ZSpinBox" type="SpinBox" parent="UI/VBoxContainer/BorderSize" unique_id=179860998]
+layout_mode = 2
+min_value = 1.0
+value = 20.0
+
+[node name="StartPosLabel" type="Label" parent="UI/VBoxContainer" unique_id=456040093]
+layout_mode = 2
+text = "Starting Position"
+
+[node name="StartPos" type="HBoxContainer" parent="UI/VBoxContainer" unique_id=2057742327]
+layout_mode = 2
+theme_override_constants/separation = 7
+
+[node name="XLabel" type="Label" parent="UI/VBoxContainer/StartPos" unique_id=110177587]
+layout_mode = 2
+text = "X"
+
+[node name="XBox" type="SpinBox" parent="UI/VBoxContainer/StartPos" unique_id=58910000]
+layout_mode = 2
+min_value = 1.0
+max_value = 19.0
+value = 5.0
+
+[node name="YLabel" type="Label" parent="UI/VBoxContainer/StartPos" unique_id=1720008666]
+layout_mode = 2
+text = "Y"
+
+[node name="YBox" type="SpinBox" parent="UI/VBoxContainer/StartPos" unique_id=516408842]
+layout_mode = 2
+min_value = 1.0
+max_value = 19.0
+value = 5.0
+
+[node name="ZLabel" type="Label" parent="UI/VBoxContainer/StartPos" unique_id=1904493205]
+layout_mode = 2
+text = "Z"
+
+[node name="ZBox" type="SpinBox" parent="UI/VBoxContainer/StartPos" unique_id=1134786735]
+layout_mode = 2
+min_value = 1.0
+max_value = 19.0
+value = 5.0
+
+[node name="MaxRoomLabel" type="Label" parent="UI/VBoxContainer" unique_id=174053130]
+layout_mode = 2
+text = "Num of Rooms: 10"
+
+[node name="MaxRoomSlider" type="HSlider" parent="UI/VBoxContainer" unique_id=1249033034]
+layout_mode = 2
+min_value = 3.0
+max_value = 105.0
+value = 10.0
+
+[node name="BackButton" type="Button" parent="UI/VBoxContainer" unique_id=1820482685]
+layout_mode = 2
+text = "Back"
+
+[connection signal="pressed" from="UI/VBoxContainer/GenerateButton" to="." method="_on_generate_button_pressed"]
+[connection signal="value_changed" from="UI/VBoxContainer/BorderSize/XSpinBox" to="." method="_on_x_spin_box_value_changed"]
+[connection signal="value_changed" from="UI/VBoxContainer/BorderSize/YSpinBox" to="." method="_on_y_spin_box_value_changed"]
+[connection signal="value_changed" from="UI/VBoxContainer/BorderSize/ZSpinBox" to="." method="_on_z_spin_box_value_changed"]
+[connection signal="value_changed" from="UI/VBoxContainer/StartPos/XBox" to="." method="_on_x_box_value_changed"]
+[connection signal="value_changed" from="UI/VBoxContainer/StartPos/YBox" to="." method="_on_y_box_value_changed"]
+[connection signal="value_changed" from="UI/VBoxContainer/StartPos/ZBox" to="." method="_on_z_box_value_changed"]
+[connection signal="value_changed" from="UI/VBoxContainer/MaxRoomSlider" to="." method="_on_max_room_slider_value_changed"]
+[connection signal="pressed" from="UI/VBoxContainer/BackButton" to="." method="_on_back_button_pressed"]

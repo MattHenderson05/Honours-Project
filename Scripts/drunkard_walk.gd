@@ -14,6 +14,7 @@ extends Node3D
 @export var start_pos_z: SpinBox
 @export var path_length_label: Label
 @export var path_length_slider: HSlider
+@export var back_button: Button
 
 @export_subgroup("Camera")
 
@@ -356,3 +357,7 @@ func _on_z_box_value_changed(value: float) -> void:
 #Slider that changes the path length
 func _on_path_length_slider_value_changed(value: float) -> void:
 	set_length(int(value))
+
+#Button that returns player to main menu
+func _on_back_button_pressed() -> void:
+	get_tree().change_scene_to_file("res://Levels/main_menu.tscn")

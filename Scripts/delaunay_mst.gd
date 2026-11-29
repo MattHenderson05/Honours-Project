@@ -29,6 +29,25 @@ const max_room_height_size : int = 3
 const max_dist_between_rooms : int = 2
 const max_room_loop : int = 50
 
+@export_subgroup("UI")
+
+@export var generate_button: Button
+@export var border_size_x: SpinBox
+@export var border_size_y: SpinBox
+@export var border_size_z: SpinBox
+@export var start_pos_x: SpinBox
+@export var start_pos_y: SpinBox
+@export var start_pos_z: SpinBox
+@export var max_room_num_label: Label
+@export var max_room_num_slider: HSlider
+@export var back_button: Button
+
+@export_subgroup("Camera")
+
+@export var main_camera: Camera3D
+
+@export_subgroup("Data")
+
 @export var generate : bool = false : set = set_generate
 func set_generate(_value: bool) -> void:
 	generate_dungeon()
@@ -43,21 +62,21 @@ func set_border_size(value: Vector3i) -> void:
 	if border_size.z < 1:
 		border_size.z = 1
 	
-	#start_pos_x.max_value = border_size.x - 1
-	#start_pos_y.max_value = border_size.y - 1
-	#start_pos_z.max_value = border_size.z - 1
-	#@warning_ignore("integer_division")
-	#path_length_slider.max_value = (border_size.x * border_size.y * border_size.z) / 2
-	#
-	#border_size_x.value = border_size.x
-	#border_size_y.value = border_size.y
-	#border_size_z.value = border_size.z
-	#
-	#@warning_ignore("integer_division")
-	#main_camera.position.x = border_size.x / 2
-	#main_camera.position.y = border_size.y
-	#@warning_ignore("integer_division")
-	#main_camera.position.z = -border_size.y / 2
+	start_pos_x.max_value = border_size.x - 1
+	start_pos_y.max_value = border_size.y - 1
+	start_pos_z.max_value = border_size.z - 1
+	@warning_ignore("integer_division")
+	max_room_num_slider.max_value = (border_size.x * border_size.y * border_size.z) / (max_room_size * max_room_height_size * max_room_size) - 1
+	
+	border_size_x.value = border_size.x
+	border_size_y.value = border_size.y
+	border_size_z.value = border_size.z
+	
+	@warning_ignore("integer_division")
+	main_camera.position.x = border_size.x / 2
+	main_camera.position.y = border_size.y
+	@warning_ignore("integer_division")
+	main_camera.position.z = -border_size.y / 2
 	
 	create_border()
 
@@ -76,18 +95,38 @@ func set_start(value: Vector3i) -> void:
 		start.y = border_size.y - 1
 	if start.z > border_size.z - 1:
 		start.z = border_size.z - 1
+	
+	start_pos_x.value = start.x
+	start_pos_y.value = start.y
+	start_pos_z.value = start.z
 
-@export var num_of_rooms: int = 4 : set = set_num_of_rooms
+@export var num_of_rooms: int = 10 : set = set_num_of_rooms
 func set_num_of_rooms(value: int) -> void:
 	num_of_rooms = value
 	
-	if num_of_rooms < 2:
-		num_of_rooms = 2
+	if num_of_rooms < 3:
+		num_of_rooms = 3
 	
 	if num_of_rooms * (max_room_size * max_room_height_size * max_room_size) >= border_size.x * border_size.y * border_size.z:
 		@warning_ignore("integer_division")
 		num_of_rooms = (border_size.x * border_size.y * border_size.z) / (max_room_size * max_room_height_size * max_room_size) - 1
+	
+	max_room_num_label.text = "Max Num of Rooms: " + str(num_of_rooms)
+	max_room_num_slider.value = num_of_rooms
 
+func _ready() -> void:
+	generate_dungeon()
+
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed("Space") and !generate_button.disabled and past_pos.get(start):
+		if main_camera.current:
+			past_pos.get(start).set_player_camera_state()
+			Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+		else:
+			main_camera.make_current()
+			Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+
+#Creates the blue border for the dungeon
 func create_border() -> void:
 	grid_map.clear()
 	past_pos.clear()
@@ -127,7 +166,10 @@ func create_border() -> void:
 		grid_map.set_cell_item(Vector3i(-1, border_size.y, i), 3)
 		grid_map.set_cell_item(Vector3i(border_size.x, border_size.y, i), 3)
 
+#Calls all the functions that create the dungeon
 func generate_dungeon() -> void:
+	change_ui_editability(false)
+	
 	create_border()
 	
 	spawn_rooms(0)
@@ -156,12 +198,17 @@ func generate_dungeon() -> void:
 	
 	add_doors()
 	
+	past_pos.get(start).spawn_player()
+	
+	change_ui_editability(true)
+	
 	for child in container.get_children():
 		if child.is_in_group("Room") or child.is_in_group("Spawn") or child.is_in_group("End") or child.is_in_group("Door"):
 			child.remove_walls_and_floors(past_pos)
 		else:
 			child.remove_walls(past_pos)
 
+#Creates and spawns the rooms with a random size and position
 func spawn_rooms(room_num: int) -> void:
 	var height: int = randi_range(min_room_height_size, max_room_height_size)
 	var width: int = randi_range(min_room_size, max_room_size)
@@ -224,6 +271,7 @@ func spawn_rooms(room_num: int) -> void:
 	
 	room_pos.append(Vector3i(avg_x, avg_y, avg_z))
 
+#Creates and spawns the stairs with a random position
 func spawn_stairs(height: int) -> void:
 	var start_pos: Vector3i
 	for i in max_room_loop * 2:
@@ -250,6 +298,7 @@ func spawn_stairs(height: int) -> void:
 	var dir = randi_range(0, 3)
 	spawn_stair(start_pos, dir)
 
+#Spawns the individual cubes for the rooms, doors and hallways
 func spawn_object(pos: Vector3i, room: int) -> void:
 	var new_obj: Node3D
 	
@@ -280,6 +329,7 @@ func spawn_object(pos: Vector3i, room: int) -> void:
 	
 	past_pos.set(pos, new_obj)
 
+#Spawns the stairs object
 func spawn_stair(pos: Vector3i, dir: int) -> void:
 	var new_obj_infront: Node3D
 	var new_obj_behind: Node3D
@@ -350,6 +400,7 @@ func spawn_stair(pos: Vector3i, dir: int) -> void:
 			stairway_points.set(pos, 0)
 			stairway_points.set(pos + Vector3i.UP - Vector3i.FORWARD - Vector3i.FORWARD, 1)
 
+#Connects all the rooms using delaunay tetrahedralization (makes a shape of a pyramid cut in half)
 func create_delaunay_lines() -> void:
 	room_points = Geometry3D.tetrahedralize_delaunay(room_pos)
 	
@@ -385,11 +436,11 @@ func create_delaunay_lines() -> void:
 		extra_connections.connect_points(room_points[i + 1], room_points[i + 2])
 		extra_connections.connect_points(room_points[i + 1], room_points[i + 3])
 		extra_connections.connect_points(room_points[i + 2], room_points[i + 3])
-		await get_tree().create_timer(0.0).timeout
 	immed_mesh.surface_end()
 	
 	line_container.add_child(mesh_inst)
 
+#Calculates the shortest distance between all the rooms so they all connect once
 func calculate_mst() -> void:
 	var visited_room_points: PackedInt32Array
 	visited_room_points.append(0)
@@ -442,6 +493,8 @@ func calculate_mst() -> void:
 	
 	line_container.add_child(mi)
 
+#Finds the nearest room cube between each points then uses A* to find the path to
+#the stairs on its level until it reaches the other room
 func spawn_hallways() -> void:
 	var hallways : Array[PackedVector3Array] = []
 	
@@ -469,6 +522,8 @@ func spawn_hallways() -> void:
 	var a_star: AStar3D = AStar3D.new()
 	var room_ids: Dictionary [Vector3i, int]
 	var break_loop: bool = false
+	
+	room_ids.clear()
 	
 	for i in range(0, hallways.size()):
 		var id_1: int = a_star.get_available_point_id()
@@ -640,7 +695,60 @@ func spawn_hallways() -> void:
 						break
 					#print("escaped for loop")
 
+#Adds all the dorrways to past_pos so that all the walls and floors can be removed
 func add_doors() -> void:
 	for doors in door_pos:
 		if is_instance_valid(door_pos.get(doors)):
 			past_pos.set(doors, door_pos.get(doors))
+
+#Enables and disables the UI
+func change_ui_editability(value: bool) -> void:
+	if value == true:
+		generate_button.disabled = false
+		border_size_x.editable = true
+		border_size_y.editable = true
+		border_size_z.editable = true
+		start_pos_x.editable = true
+		start_pos_y.editable = true
+		start_pos_z.editable = true
+		max_room_num_slider.editable = true
+	elif value == false:
+		generate_button.disabled = true
+		border_size_x.editable = false
+		border_size_y.editable = false
+		border_size_z.editable = false
+		start_pos_x.editable = false
+		start_pos_y.editable = false
+		start_pos_z.editable = false
+		max_room_num_slider.editable = false
+
+#Button to generate fungeon
+func _on_generate_button_pressed() -> void:
+	generate_dungeon()
+
+#Box values that change the border size
+func _on_x_spin_box_value_changed(value: float) -> void:
+	set_border_size(Vector3i(int(value), int(border_size_y.value), int(border_size_z.value)))
+
+func _on_y_spin_box_value_changed(value: float) -> void:
+	set_border_size(Vector3i(int(border_size_x.value), int(value), int(border_size_z.value)))
+
+func _on_z_spin_box_value_changed(value: float) -> void:
+	set_border_size(Vector3i(int(border_size_x.value), int(border_size_y.value), int(value)))
+
+#Box values that change the start position
+func _on_x_box_value_changed(value: float) -> void:
+	set_start(Vector3i(int(value), int(start_pos_y.value), int(start_pos_z.value)))
+
+func _on_y_box_value_changed(value: float) -> void:
+	set_start(Vector3i(int(start_pos_x.value), int(value), int(start_pos_z.value)))
+
+func _on_z_box_value_changed(value: float) -> void:
+	set_start(Vector3i(int(start_pos_x.value), int(start_pos_y.value), int(value)))
+
+#Slider that changes the max number of rooms
+func _on_max_room_slider_value_changed(value: float) -> void:
+	set_num_of_rooms(int(value))
+
+func _on_back_button_pressed() -> void:
+	get_tree().change_scene_to_file("res://Levels/main_menu.tscn")
